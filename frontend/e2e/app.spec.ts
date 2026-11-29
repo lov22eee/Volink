@@ -269,6 +269,13 @@ test('빠른 모집: a template fills the post, the organizer picks the place an
   await page.getByRole('button', { name: '모집 올리기' }).click()
   await expect(page.getByRole('heading', { name: '모집을 시작했어요!' })).toBeVisible()
   await expect(page.getByText(/14:00 · 3시간/)).toBeVisible()
+  // 지난 활동 다시 모집: the post is listed on the first screen and opens the one-page form filled in (2026-11-29).
+  await page.goto('/#/home')
+  await page.goto('/#/create')
+  await page.getByRole('link', { name: /공원 산책로 플로깅 함께해요/ }).click()
+  await expect(page.getByRole('heading', { name: '다시 모집하기' })).toBeVisible()
+  await expect(page.getByText('공원 산책로 플로깅 함께해요')).toBeVisible()
+  await expect(page.getByRole('button', { name: /옥정중앙공원.*바꾸기/ })).toBeVisible()
 })
 
 test('an organizer creates in three steps, a member applies, the organizer approves, and moves the date, and the member is told', async ({ page, browser }) => {
