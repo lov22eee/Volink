@@ -110,7 +110,7 @@ export default function MobileApp() {
     case 'community': screen = <CommunityScreen actions={<>{search}{bell}</>} activity={Number(route.query.get('activity')) || undefined} />; break
     case 'post': screen = route.id ? <PostScreen key={route.id} id={route.id} onChange={pollUnread} /> : null; break
     case 'write': screen = <WriteScreen key={'w' + (route.query.get('edit') ?? '')} initial={route.query.get('category') ?? undefined} activity={Number(route.query.get('activity')) || undefined} external={Number(route.query.get('external')) || undefined} editId={Number(route.query.get('edit')) || undefined} />; break
-    case 'create': screen = <CreateWizard user={user} from={Number(route.query.get('from')) || undefined} />; break
+    case 'create': screen = <CreateWizard key={'create-' + (route.query.get('from') ?? '')} user={user} from={Number(route.query.get('from')) || undefined} />; break
     case 'edit': screen = route.id ? <CreateWizard key={'edit' + route.id} user={user} editId={route.id} /> : null; break
     case 'mine': screen = <MineScreen key={route.query.get('all') ?? 'tabs'} user={user} actions={bell} initial={route.query.get('tab') ?? undefined} all={route.query.get('all') ?? undefined} />; break
     case 'my': screen = route.id === undefined && route.query.get('view') === 'saved' ? <SavedScreen /> : route.query.get('view') === 'interests' ? <InterestsScreen user={user} onChange={setUser} /> : route.query.get('view') === 'nickname' ? <NicknameScreen /> : route.query.get('view') === 'notice-settings' ? <NoticeSettingsScreen /> : route.query.get('view') === 'status' ? <StatusScreen /> : <MyScreen user={user} actions={bell} />; break
