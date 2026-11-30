@@ -366,6 +366,9 @@ function LabFlow({ go }: { go?: string; both?: boolean }) {
   // 실적: 1365에서 가져오기 only (2026-11-07; 확인서 PDF·사진 in week 7). 신청: after a first connection also 1365 활동 찾기.
   const tap = (target: 'S' | 'A') => target === 'A' && (last || used()) ? setChoosing(target) : agreed1365() ? go1365(target) : setAsking(target)
   const go1365 = (target: 'S' | 'A', offerOther = true) => { setLastTarget(target); if (native) open(target, offerOther); else setWebFor(target) }
+  // 2026-11-30 (기기 확인): opened straight into the 1365 window (마이 › 연결, 내 활동 › 가져오기) → this page's own
+  // "1365에서 가져올까요?" is not shown for a moment first; closing the window without anything goes back.
+  const [auto, setAuto] = useState(native && (go === 'S' || go === 'A'))
   // From 내 활동 [가져오기] (consent already given there): straight to that 1365 page, once.
   useEffect(() => {
     if (go !== 'S' && go !== 'A') return
@@ -452,7 +455,8 @@ function LabFlow({ go }: { go?: string; both?: boolean }) {
       if (target === 'A' && partial) { readMore(got.texts?.length ? got.texts : [got.text ?? '']); return }
       setVisitBoth(offerOther && target === 'S'); setPartial(Boolean(got.partial))
       read(got.texts?.length ? got.texts : got.text ?? '')
-    } catch { /* closed without taking the page */ }
+      setAuto(false)
+    } catch { /* closed without taking the page */ if (auto) { window.history.back(); return } }
   }
   /** The 실적 list: picked rows → finished 1365 activities (waiting ones of the same name and day become 실적 반영됨), then the total. */
   async function saveDone() {
@@ -544,7 +548,7 @@ function LabFlow({ go }: { go?: string; both?: boolean }) {
     <TopBar title="1365 연결" back="history" />
     <div className={'m-body lab' + (!rows || failed ? ' pick' : both ? ' done-view' : '')}>
       {rows && !failed && !both && <span className="lab-tag"><MIcon name="flask" size={13} />실험 기능</span>}
-      {!rows ? <div className="lab-pick">
+      {auto && !rows ? <div className="lab-pick" aria-busy="true" /> : !rows ? <div className="lab-pick">
         {/* 2026-11-06 (A): two cards; each opens its own 1365 page. The app's own line icons only. 2026-11-07: in the middle of the screen. */}
         <span className="lab-tag"><MIcon name="flask" size={13} />실험 기능</span>
         <h1 className="m-h2">{native ? '1365에서 가져올까요?' : '무엇을 가져올까요?'}</h1>
