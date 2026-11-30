@@ -57,6 +57,11 @@ export const PAGE_1365 = { S: 'https://www.1365.go.kr/vols/1472178091420/mypage/
 const KEY = 'volink.lab1365'
 /** Set after the first time something was brought in from 1365: from then on a card asks 1365에서 가져오기 / 직접 추가하기. */
 const USED = 'volink.lab1365.used'
+// 2026-11-30 (user decision): agreed once (this sheet, or anything brought in before) → 신청하기 and 가져오기 go straight to
+// the 1365 window from then on, without the consent sheets. The 1365 login itself is kept for its own time (로그인 유지).
+const AGREED = 'volink.1365.agreed'
+export function agreed1365() { try { return localStorage.getItem(AGREED) === '1' || localStorage.getItem(USED) === '1' } catch { return false } }
+export function agree1365() { try { localStorage.setItem(AGREED, '1') } catch { /* asked again next time */ } }
 
 /** The one line shown above the 1365 page in the app (plan 1, 2026-11-06): where to go after logging in. */
 export const LAB_GUIDE = '로그인 → ☰ 메뉴 › 나의 봉사 › 봉사참여 실적 → 아래 ‘이 화면 가져오기’ (신청 현황도 이어서)'
@@ -100,7 +105,7 @@ export function ConsentSheet({ onAgree, onClose }: { onAgree: () => void; onClos
       <button type="button" className="m-btn line" onClick={onClose}>다음에 할게요</button></>}>
     <ul className="lab-consent">
       <li><MIcon name="refresh" size={18} /><span><b>봉사참여 실적·신청 현황을 함께 가져와요</b><small>로그인 한 번이면 돼요</small></span></li>
-      <li><MIcon name="lock" size={18} /><span><b>비밀번호는 Volink로 오지 않아요</b><small>1365에 직접 로그인하고, 창을 닫으면 로그아웃돼요</small></span></li>
+      <li><MIcon name="lock" size={18} /><span><b>비밀번호는 Volink로 오지 않아요</b><small>1365에 직접 로그인해요. 로그인은 마지막 사용 뒤 {KEEP_LABEL} 유지돼요</small></span></li>
       <li><MIcon name="record" size={18} /><span><b>필요한 것만 가져와요</b><small>봉사시간·건수와 내가 체크한 활동만 저장해요. 이름은 저장하지 않아요</small></span></li>
       <li><MIcon name="checkCircle" size={18} /><span><b>가져온 날 기준이에요</b><small>이후에 늘어난 실적은 다시 가져오면 돼요</small></span></li>
       <li><MIcon name="alert" size={18} /><span><b>1365 화면이 바뀌면 안 될 수 있어요</b><small>업데이트 전까지 신청은 직접 등록해 주세요</small></span></li>
@@ -128,8 +133,9 @@ function WaysSheet({ target, note, onClose, on1365, onAdd }: { target: 'S' | 'A'
  */
 export function useImport1365(_onSaved?: () => void): [ReactNode, (target?: 'S' | 'A') => void] {
   const [asking, setAsking] = useState(false)
-  const node = asking && <ConsentSheet onClose={() => setAsking(false)} onAgree={() => { setAsking(false); setLabOn(true); window.location.hash = '#/lab1365?go=S' }} />
-  return [node, () => setAsking(true)]
+  const go = () => { setLabOn(true); window.location.hash = '#/lab1365?go=S' }
+  const node = asking && <ConsentSheet onClose={() => setAsking(false)} onAgree={() => { setAsking(false); agree1365(); go() }} />
+  return [node, () => { if (agreed1365()) go(); else setAsking(true) }]
 }
 
 /** "1365 연결하기" / "갱신하기" from anywhere (마이, 기록, 설정): the same as useImport1365. */
@@ -347,7 +353,7 @@ function LabFlow({ go }: { go?: string; both?: boolean }) {
   const [adding, setAdding] = useState<'' | 'S' | 'A'>('')
   const used = () => { try { return localStorage.getItem(USED) === '1' } catch { return false } }
   // 실적: 1365에서 가져오기 only (2026-11-07; 확인서 PDF·사진 in week 7). 신청: after a first connection also 1365 활동 찾기.
-  const tap = (target: 'S' | 'A') => target === 'A' && (last || used()) ? setChoosing(target) : setAsking(target)
+  const tap = (target: 'S' | 'A') => target === 'A' && (last || used()) ? setChoosing(target) : agreed1365() ? go1365(target) : setAsking(target)
   const go1365 = (target: 'S' | 'A', offerOther = true) => { setLastTarget(target); if (native) open(target, offerOther); else setWebFor(target) }
   // From 내 활동 [가져오기] (consent already given there): straight to that 1365 page, once.
   useEffect(() => {
@@ -534,7 +540,7 @@ function LabFlow({ go }: { go?: string; both?: boolean }) {
         <p className="lab-sub">{native ? '봉사참여 실적과 신청 현황을 한 번에 가져와요' : '1365에 있는 내 기록을 바로 가져와요'}</p>
         {last && <p className="lab-last"><MIcon name="checkCircle" size={16} />마지막으로 가져온 실적 <b>{hoursText(last.totalMinutes)}{last.count != null ? ` · ${last.count}건` : ''}</b> · {last.fetchedAt.slice(5, 10).replace('-', '/')}</p>}
         {/* 2026-11-08: in the app one button takes both pages; the two cards stay for the web (paste the page text). */}
-        {native ? <div className="lab-one"><button type="button" className="m-btn blue" onClick={() => setAsking('S')}><MIcon name="refresh" size={19} />{last ? '다시 가져오기' : '1365에서 가져오기'}</button>
+        {native ? <div className="lab-one"><button type="button" className="m-btn blue" onClick={() => { if (agreed1365()) go1365('S'); else setAsking('S') }}><MIcon name="refresh" size={19} />{last ? '다시 가져오기' : '1365에서 가져오기'}</button>
           <button type="button" className="m-text-btn" onClick={() => setAdding('A')}>1365에서 신청한 활동 직접 찾아 넣기</button></div>
         : <div className="lab-choices">
           <button type="button" className="lab-choice" onClick={() => tap('S')}>
@@ -633,9 +639,9 @@ function LabFlow({ go }: { go?: string; both?: boolean }) {
           note={`1365 기간 ${md(r.periodStart)} ~ ${md(r.periodEnd)} 안에서 골라 주세요`} onChange={date => setDays(days.map((v, k) => k === i ? date : v))} /></div>}</div>)}</div>
       <p className="m-help">빼고 싶은 기록은 체크를 풀어 주세요.</p>
     </Sheet>}
-    {asking && <ConsentSheet onClose={() => setAsking('')} onAgree={() => { const t = asking; setAsking(''); go1365(t) }} />}
+    {asking && <ConsentSheet onClose={() => setAsking('')} onAgree={() => { const t = asking; setAsking(''); agree1365(); go1365(t) }} />}
     {choosing && <WaysSheet target={choosing} note={last ? `마지막 연동 ${last.fetchedAt.slice(5, 10).replace('-', '/')}` : undefined} onClose={() => setChoosing('')}
-      on1365={() => { const t = choosing; setChoosing(''); setAsking(t) }} onAdd={() => { const t = choosing; setChoosing(''); setAdding(t) }} />}
+      on1365={() => { const t = choosing; setChoosing(''); if (agreed1365()) go1365(t); else setAsking(t) }} onAdd={() => { const t = choosing; setChoosing(''); setAdding(t) }} />}
     {adding === 'A' && <AddApplicationSheet onClose={() => setAdding('')} />}
     {(rows || (!native && webFor)) && <ActionBar>{!rows
       ? (native ? null : webFor ? <button className="m-btn" disabled={!paste.trim()} onClick={() => read(paste)}>붙여 넣은 글자 읽기</button> : null)
