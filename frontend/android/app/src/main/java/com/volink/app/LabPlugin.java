@@ -43,7 +43,7 @@ public class LabPlugin extends Plugin {
         startActivityForResult(call, intent, "labResult");
     }
 
-    /** 1365 로그아웃 (설정, Volink 로그아웃·탈퇴): every cookie and the 1365 sites' web storage on this phone. */
+    /** 1365 로그아웃 (설정, Volink 로그아웃·탈퇴): every cookie on this phone (Volink's own saved login is not a cookie). */
     @PluginMethod
     public void logout(PluginCall call) {
         LabActivity.forget1365();

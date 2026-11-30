@@ -264,6 +264,8 @@ test('빠른 모집: a template fills the post, the organizer picks the place an
   await dialog.getByRole('button', { name: '옥정중앙공원으로 정하기' }).click()
   // The full-screen picker must be gone before the tick (a click during its exit landed on it in CI, 2026-11-28).
   await expect(dialog).toHaveCount(0)
+  // Scrolled to the middle first: at the bottom edge the fixed button bar covers it and the tick lands on the bar (CI).
+  await page.locator('input[name=safety]').evaluate(el => el.scrollIntoView({ block: 'center' }))
   await page.locator('input[name=safety]').check({ force: true })
   await expect(page.locator('input[name=safety]')).toBeChecked()
   await page.getByRole('button', { name: '모집 올리기' }).click()
