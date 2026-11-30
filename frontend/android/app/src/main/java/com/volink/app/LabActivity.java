@@ -83,6 +83,10 @@ public class LabActivity extends AppCompatActivity {
         @Override public void run() {
             // 정보 확인 (2026-11-19): while the 1365 member page is being read behind the cover, the step guide waits.
             if (verifying || held) { timer.postDelayed(this, 1500); return; }
+            // 2026-11-30 (기기 확인): a kept login whose 1365 session had ended showed the gauge at 10% forever — the 실적 page
+            // came with no list and no login box, so nothing said "logged out". Under the cover with nothing being read
+            // for 15 seconds → the cookies go and the 1365 login shows; the same again after that login → said so.
+            if ("S".equals(target) && covered() && !harvestStarted && !harvesting && !otherAsked && !watchArmed) { watchArmed = true; timer.removeCallbacks(loginWatch); timer.postDelayed(loginWatch, 15000); }
             if (web != null && stepScript != null && !stepScript.isEmpty()) {
                 String js = "(function(){try{return " + stepCall("document.body?document.body.innerText.slice(0,20000):''") + ";}catch(e){return '';}})()";
                 web.evaluateJavascript(js, value -> {
@@ -741,10 +745,20 @@ public class LabActivity extends AppCompatActivity {
     }
 
     /** 다른 계정으로 로그인: this 1365 login is wiped and the login page opens again. */
+    private boolean watchArmed = false, watchedOnce = false;
+    private final Runnable loginWatch = () -> {
+        watchArmed = false;
+        if (isFinishing() || web == null || !"S".equals(target) || !covered() || harvestStarted || harvesting || otherAsked) return;
+        if (verifying || held) return; // the check screens have their own ending; armed again after them
+        if (!watchedOnce) { watchedOnce = true; loginAgain(); return; }
+        held = true;
+        coverProblem("?", "1365에서 가져오지 못했어요", "잠시 뒤 다시 시도해 주세요", "다시 로그인하기", this::loginAgain, null, null, "닫기", () -> { pages.clear(); done(); });
+    };
+
     private void loginAgain() {
         CookieManager.getInstance().removeAllCookies(ok -> {
             if (web == null) return;
-            sawLogin = false; loggedIn = false; jumped = false; verified = false; verifying = false; held = false; hadLogin = false;
+            sawLogin = false; loggedIn = false; jumped = false; verified = false; verifying = false; held = false; hadLogin = false; watchArmed = false;
             pages.clear();
             coverSub.setAlpha(1f); coverTitle.setAlpha(1f);
             uncover("1365에 다시 로그인해 주세요");
