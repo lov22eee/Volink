@@ -585,6 +585,9 @@ public class LabActivity extends AppCompatActivity {
     // 2026-11-30 (기기 확인): 1365 showed its login (its own session ended) or asked for the password again before 회원정보 →
     // the 1365 page is shown with one line, and the check goes on by itself once the password box is gone.
     private boolean askedLogin = false;
+    // 2026-11-30 (기기 확인, 2차): whatever 1365 showed instead of 회원정보 (a login this code did not recognise), the first
+    // failure starts over with a clean 1365 login on screen; only a second failure says 정보를 확인하지 못했어요.
+    private boolean startedOver = false;
 
     private boolean needVerify() { return !verified && !verifyName.isEmpty() && verifyLast4.length() == 4; }
 
@@ -632,7 +635,8 @@ public class LabActivity extends AppCompatActivity {
                 }
                 if (name.isEmpty() || phone.length() < 10) {
                     // The page is still loading (or 1365 asked something first): a few more tries, then say so.
-                    if (++verifyTries < 12) { timer.postDelayed(this, 800); return; }
+                    if (++verifyTries < (startedOver ? 12 : 7)) { timer.postDelayed(this, 800); return; }
+                    if (!startedOver) { startedOver = true; loginAgain(); return; }
                     verifying = false; held = true;
                     coverProblem("?", "정보를 확인하지 못했어요", "잠시 뒤 다시 시도해 주세요", "다시 시도", LabActivity.this::startVerify, null, null, "닫기", () -> { pages.clear(); done(); });
                     return;
