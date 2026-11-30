@@ -1,4 +1,5 @@
 // Server calls. The access token lives only in memory; the HttpOnly refresh cookie restores it after a reload.
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import type { Errors } from './rules'
 
 export const preview = Boolean(window.__VOLINK_UI_DEMO__)
@@ -68,7 +69,23 @@ export function siteUrl() { return server ? server + '/' : window.location.origi
  */
 export function checkInLink(id: number, token: string) { return siteUrl() + 'c/' + id + '?t=' + encodeURIComponent(token) }
 function kept() { try { return localStorage.getItem(KEEP) } catch { return null } }
-function keep(token: string | null | undefined) { try { if (token) localStorage.setItem(KEEP, token); else localStorage.removeItem(KEEP) } catch { /* storage blocked */ } }
+// 2026-11-30 (기기 확인): the app also keeps the refresh token in its own storage, written to disk at once. The WebView's
+// localStorage writes lazily, so closing the app from the recent apps right after a login or a renewal lost the new token.
+const store = registerPlugin<{ get(o: { key: string }): Promise<{ value: string | null }>; set(o: { key: string; value: string }): Promise<void>; remove(o: { key: string }): Promise<void> }>('VolinkStore')
+const native = () => Boolean(server) && Capacitor.isNativePlatform()
+function keep(token: string | null | undefined) {
+  try { if (token) localStorage.setItem(KEEP, token); else localStorage.removeItem(KEEP) } catch { /* storage blocked */ }
+  if (native()) void (token ? store.set({ key: KEEP, value: token }) : store.remove({ key: KEEP })).catch(() => { /* an older app without it */ })
+}
+/** App start: the token in the app's own storage is the latest one written; it replaces a missing or older WebView copy. */
+export async function restoreKept() {
+  if (!native()) return
+  try {
+    const { value } = await store.get({ key: KEEP })
+    if (value) localStorage.setItem(KEEP, value)
+    else if (kept()) void store.set({ key: KEEP, value: kept()! }).catch(() => {})
+  } catch { /* an older app without it, or storage blocked: the WebView copy as before */ }
+}
 
 export function setToken(token: string | null) {
   accessToken = token
@@ -165,8 +182,16 @@ export function refresh(): Promise<User | null> {
     try {
       const token = server ? kept() : null
       if (server && !token) { accessToken = null; return null }
-      const response = await send('/api/auth/refresh', 'POST', server ? { refreshToken: token } : undefined, false)
-      if (!response.ok) { accessToken = null; hint(false); if (response.status === 401) keep(null); return null }
+      // 2026-11-30: right after the app opens the network may not be up yet (or the server is restarting): try again a
+      // couple of times before showing the login screen. Only a refused token (401) is forgotten.
+      let response: Response | null = null
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try { response = await send('/api/auth/refresh', 'POST', server ? { refreshToken: token } : undefined, false) } catch { response = null }
+        if (response && (response.ok || response.status < 500)) break
+        await new Promise(done => setTimeout(done, 1200))
+      }
+      if (!response) { accessToken = null; return null }
+      if (!response.ok) { accessToken = null; if (response.status === 401) { hint(false); keep(null) } return null }
       return start(await response.json())
     } finally {
       refreshing = null

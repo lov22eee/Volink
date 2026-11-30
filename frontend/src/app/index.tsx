@@ -1,7 +1,7 @@
 // Android app (APK) screens. Built with `vite --mode app`; the web site keeps its own design (src/App.tsx).
 // Login first: nothing else is reachable before signing in. Five bottom tabs: 홈 / 찾기 / 커뮤니티 / 내 활동 / 마이.
 import { useCallback, useEffect, useState } from 'react'
-import { api, logout, mayHaveSession, refresh } from '../api'
+import { api, logout, mayHaveSession, refresh, restoreKept } from '../api'
 import { AccountScreen, SettingsScreen, applyTextSize } from './settings'
 import type { User } from '../api'
 import { ToastHost, showToast } from '../App'
@@ -58,8 +58,11 @@ export default function MobileApp() {
   useEffect(() => {
     document.documentElement.classList.add('m-app')
     applyTextSize()
-    if (!mayHaveSession()) { setReady(true); return }
-    refresh().then(setUser).catch(() => setUser(null)).finally(() => setReady(true))
+    // The saved login is read back from the app's own storage first (it survives closing the app right after a renewal).
+    void restoreKept().then(() => {
+      if (!mayHaveSession()) { setReady(true); return }
+      refresh().then(setUser).catch(() => setUser(null)).finally(() => setReady(true))
+    })
   }, [])
   const pollUnread = useCallback(() => {
     if (!user) return
