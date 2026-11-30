@@ -183,6 +183,8 @@ class AuthActivityIntegrationTest extends ApiTestSupport {
         perform(post("/api/activities"), bad, token).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors[*].field").value(org.hamcrest.Matchers.containsInAnyOrder(
                         "title", "date", "time", "capacity", "duration", "description", "safety")));
+        // 2026-11-30: the description is optional (a short one is still refused, above).
+        perform(post("/api/activities"), activity("소개 없는 공원 정리 모임", ""), token).andExpect(status().isCreated());
         Map<String, Object> late = activity("저녁 공원 정리 모임", "공원 산책로 주변의 가벼운 쓰레기를 함께 정리합니다.");
         late.put("time", "21:00");
         late.put("durationMinutes", 90);

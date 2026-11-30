@@ -157,7 +157,7 @@ export function PublicDetail({ id, user, onSignOut }: { id: number; user: User |
           <div className="pc-kv" style={{ borderBottom: 0 }}><span>모집자</span><b>{a.activityType === 'INSTITUTION' && a.organizationId ? <a className="pc-link" href={'#/o/' + a.organizationId}>{a.organizationName}</a> : a.activityType === 'INSTITUTION' ? a.organizationName : a.organizerName}{a.organizerStats ? ` · 모집 ${a.organizerStats.hosted}회 · 완료 ${a.organizerStats.finished}회` : ''}</b></div>
         </div>
         <div className="pc-pn" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <h2>어떤 활동인가요?</h2><p style={{ whiteSpace: 'pre-wrap', color: 'var(--pc-ink2)', lineHeight: 1.7 }}>{a.description}</p>
+          {a.description && <><h2>어떤 활동인가요?</h2><p style={{ whiteSpace: 'pre-wrap', color: 'var(--pc-ink2)', lineHeight: 1.7 }}>{a.description}</p></>}
           {a.supplies && a.supplies.length > 0 && <><h2 style={{ marginTop: 8 }}>준비물</h2><p style={{ color: 'var(--pc-ink2)' }}>{a.supplies.map(s => s.name + (s.provided ? ' (모집자가 준비)' : '')).join(' · ')}</p></>}
         </div>
         {a.vmsLink && <div className="pc-pn" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 12 }}><div style={{ flex: 1 }}><b style={{ color: 'var(--pc-blu)' }}>1365에도 등록된 활동이에요</b><p className="pc-note">1365 봉사실적은 1365에서 신청해야 인정돼요. Volink는 1365 신청을 대신하지 않아요.</p></div><a className="pc-btn sm line" href={a.vmsLink} target="_blank" rel="noreferrer">1365에서 보기</a></div>}

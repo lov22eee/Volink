@@ -119,7 +119,7 @@ public class ActivityService {
         Map<String, Object> row = editable(userId, id, false);
         String text = ActivityRules.trim(description), meeting = ActivityRules.trim(meetingPoint);
         Map<String, String> errors = new LinkedHashMap<>();
-        if (text.length() < 20 || text.length() > 2000) errors.put("description", "활동 소개는 20~2000자로 적어 주세요.");
+        if (!text.isEmpty() && text.length() < 20 || text.length() > 2000) errors.put("description", "활동 소개는 비워 두거나 20~2000자로 적어 주세요.");
         if (meeting.length() > 100) errors.put("meetingPoint", "만나는 곳은 100자 이내로 적어 주세요.");
         if (!errors.isEmpty()) throw ApiException.validation(errors);
         RiskClassifier.Result result = risk.classify((String) row.get("title"), text, (String) row.get("category"), (LocalDateTime) row.get("starts_at"), placeReview(((Number) row.get("place_id")).longValue()));
