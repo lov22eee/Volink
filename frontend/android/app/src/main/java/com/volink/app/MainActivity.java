@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CameraPlugin.class);
         registerPlugin(ScreenPlugin.class);
         registerPlugin(ScannerPlugin.class);
+        registerPlugin(StorePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
