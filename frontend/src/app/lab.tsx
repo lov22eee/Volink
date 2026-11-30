@@ -18,9 +18,12 @@ const lab = registerPlugin<{ open(options: { guide: string; step?: string; targe
 // 1365 로그인 유지 (2026-11-09, week 7): the 1365 login stays on this phone only (cookies in the app's 1365 window).
 // 2026-11-12 (user decision, security): off until the person turns it on — asked in the 1365 신청 sheet, or 설정 › 실험실 —
 // and kept for 30 minutes after the 1365 window was last used; after that the next 1365 window starts logged out.
+// 2026-11-30 (user decision, 시연: 신청하기 → 실적 가져오기 on one login): on unless the person turned it off, and kept for
+// 12 hours after the 1365 window was last used. 정보 확인 (name · phone) still runs before anything is read.
 const KEEP = 'volink.1365.keep', KEEP_AT = 'volink.1365.keepAt'
-export const KEEP_MINUTES = 30
-export function keep1365() { try { return localStorage.getItem(KEEP) === '1' } catch { return false } }
+export const KEEP_MINUTES = 12 * 60
+export const KEEP_LABEL = '12시간'
+export function keep1365() { try { return localStorage.getItem(KEEP) !== '0' } catch { return false } }
 export function setKeep1365(on: boolean) {
   try { localStorage.setItem(KEEP, on ? '1' : '0'); if (!on) localStorage.removeItem(KEEP_AT) } catch { /* stays off */ }
   if (!on) void logout1365()
