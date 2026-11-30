@@ -746,13 +746,15 @@ public class LabActivity extends AppCompatActivity {
 
     /** 다른 계정으로 로그인: this 1365 login is wiped and the login page opens again. */
     private boolean watchArmed = false, watchedOnce = false;
-    private final Runnable loginWatch = () -> {
-        watchArmed = false;
-        if (isFinishing() || web == null || !"S".equals(target) || !covered() || harvestStarted || harvesting || otherAsked) return;
-        if (verifying || held) return; // the check screens have their own ending; armed again after them
-        if (!watchedOnce) { watchedOnce = true; loginAgain(); return; }
-        held = true;
-        coverProblem("?", "1365에서 가져오지 못했어요", "잠시 뒤 다시 시도해 주세요", "다시 로그인하기", this::loginAgain, null, null, "닫기", () -> { pages.clear(); done(); });
+    private final Runnable loginWatch = new Runnable() {
+        @Override public void run() {
+            watchArmed = false;
+            if (isFinishing() || web == null || !"S".equals(target) || !covered() || harvestStarted || harvesting || otherAsked) return;
+            if (verifying || held) return; // the check screens have their own ending; armed again after them
+            if (!watchedOnce) { watchedOnce = true; loginAgain(); return; }
+            held = true;
+            coverProblem("?", "1365에서 가져오지 못했어요", "잠시 뒤 다시 시도해 주세요", "다시 로그인하기", LabActivity.this::loginAgain, null, null, "닫기", () -> { pages.clear(); done(); });
+        }
     };
 
     private void loginAgain() {
