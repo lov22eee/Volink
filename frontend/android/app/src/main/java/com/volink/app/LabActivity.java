@@ -19,7 +19,6 @@ import android.widget.FrameLayout;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
-import android.webkit.WebStorage;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -1571,13 +1570,23 @@ public class LabActivity extends AppCompatActivity {
         return false;
     }
 
-    /** Log out of 1365 on this phone: every cookie (the Volink app keeps none: its token is not a cookie) and web storage. */
+    /**
+     * Log out of 1365 on this phone: every cookie (the 1365 login is a cookie; the Volink app keeps none: its token is not a
+     * cookie). 2026-11-30 (기기 확인): no longer WebStorage.deleteAllData() — the app's own pages share that storage, so it
+     * also deleted Volink's saved login and the person was logged out of Volink after every 1365 window. The 1365 pages'
+     * own storage is cleared from inside the 1365 window instead ({@link #clearPageStorage}).
+     */
     static void forget1365() {
         CookieManager cookies = CookieManager.getInstance();
         cookies.removeSessionCookies(null);
         cookies.removeAllCookies(null);
         cookies.flush();
-        WebStorage.getInstance().deleteAllData();
+    }
+
+    /** The 1365 page's local and session storage (its own origin only), when the window closes without 로그인 유지. */
+    private void clearPageStorage() {
+        if (web == null) return;
+        try { web.evaluateJavascript("try{localStorage.clear();sessionStorage.clear()}catch(e){}", null); } catch (RuntimeException ignored) { /* page gone */ }
     }
 
     @Override
@@ -1585,7 +1594,7 @@ public class LabActivity extends AppCompatActivity {
         // Log out of 1365 and leave nothing behind: every cookie (the Volink app itself keeps none: its token is not a cookie),
         // the 1365 sites' web storage, this screen's cache, form data and history.
         if (keep) CookieManager.getInstance().flush(); // 로그인 유지: the 1365 login stays on this phone only (설정 › 1365 로그아웃)
-        else forget1365();
+        else { clearPageStorage(); forget1365(); }
         timer.removeCallbacks(gaugeTick);
         timer.removeCallbacks(checkStep);
         timer.removeCallbacks(harvestTick);

@@ -28,11 +28,14 @@ export function setKeep1365(on: boolean) {
   try { localStorage.setItem(KEEP, on ? '1' : '0'); if (!on) localStorage.removeItem(KEEP_AT) } catch { /* stays off */ }
   if (!on) void logout1365()
 }
-/** The 1365 window, with 로그인 유지: a login older than 30 minutes (or kept while it was off) is cleared first. */
+/** 로그인 유지 is on and the 1365 window was used within its time: the 1365 login is most likely still there. */
+export function kept1365Fresh() {
+  try { return keep1365() && Date.now() - Number(localStorage.getItem(KEEP_AT) || 0) < KEEP_MINUTES * 60_000 } catch { return false }
+}
+/** The 1365 window, with 로그인 유지: a login older than its time (or kept while it was off) is cleared first. */
 async function open1365(options: Parameters<typeof lab.open>[0]) {
   const keep = keep1365()
-  let fresh = false
-  try { fresh = keep && Date.now() - Number(localStorage.getItem(KEEP_AT) || 0) < KEEP_MINUTES * 60_000 } catch { /* not fresh */ }
+  const fresh = kept1365Fresh()
   if (!fresh) await logout1365()
   // 정보 확인 (2026-11-19, user decision): the 1365 window checks that the 1365 account's 성명·휴대폰 번호 match this
   // account (name, verified phone's last 4) before reading anything. The comparison happens on the phone only.

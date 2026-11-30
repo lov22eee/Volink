@@ -11,7 +11,7 @@ import { Capacitor } from '@capacitor/core'
 import { showToast } from '../App'
 import { AskSheet, MarkSheet, recordToCalendar } from './record'
 import type { ExternalRecord } from './record'
-import { applyIn1365, findApplied, keep1365, KEEP_LABEL, read1365Applications, setKeep1365, useExtMode } from './lab'
+import { applyIn1365, findApplied, keep1365, kept1365Fresh, KEEP_LABEL, read1365Applications, setKeep1365, useExtMode } from './lab'
 import { currentPosition, declined, decline, remember, remembered, syncLocation } from '../location'
 import { kmBetween, PlaceMap } from '../map'
 import type { MapView } from '../map'
@@ -454,7 +454,8 @@ export function ProgramSheet({ program, onClose }: { program: Program; onClose: 
   }
   return <>
     {open && <Sheet title="1365 활동" onClose={onClose} footer={<>
-      {semi ? <button type="button" className="m-btn" onClick={() => setConsent(true)}>1365에서 신청하기 <MIcon name="outward" size={18} /></button>
+      {/* 2026-11-30: the 1365 login still kept → straight to the 1365 window; the sheet only when a login is needed. */}
+      {semi ? <button type="button" className="m-btn" onClick={() => { if (kept1365Fresh()) void applyHere(); else setConsent(true) }}>1365에서 신청하기 <MIcon name="outward" size={18} /></button>
         : <a className="m-btn" href={program.link} target="_blank" rel="noopener noreferrer" onClick={() => { window.setTimeout(() => afterApply(program), 400) }}>1365에서 신청하기 <MIcon name="outward" size={18} /></a>}
       <button type="button" className="m-text-btn" onClick={() => afterApply(program)}>이미 신청했어요 · 내 활동에 넣기</button></>}>
       <h3 className="m-h3">{program.title}</h3>
