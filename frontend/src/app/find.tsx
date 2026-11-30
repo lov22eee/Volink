@@ -11,7 +11,7 @@ import { Capacitor } from '@capacitor/core'
 import { showToast } from '../App'
 import { AskSheet, MarkSheet, recordToCalendar } from './record'
 import type { ExternalRecord } from './record'
-import { applyIn1365, findApplied, keep1365, KEEP_MINUTES, read1365Applications, setKeep1365, useExtMode } from './lab'
+import { applyIn1365, findApplied, keep1365, KEEP_LABEL, read1365Applications, setKeep1365, useExtMode } from './lab'
 import { currentPosition, declined, decline, remember, remembered, syncLocation } from '../location'
 import { kmBetween, PlaceMap } from '../map'
 import type { MapView } from '../map'
@@ -470,11 +470,11 @@ export function ProgramSheet({ program, onClose }: { program: Program; onClose: 
       <ul className="lab-consent">
         <li><MIcon name="lock" size={18} /><span><b>먼저 1365에 로그인해요</b><small>로그인하면 이 봉사 페이지로 바로 이동해요. 날짜·동의·[신청]은 직접 눌러 주세요</small></span></li>
         <li><MIcon name="record" size={18} /><span><b>신청이 끝나면 신청 내역만 가져와요</b><small>활동명·날짜·시간·상태만 내 활동에 넣어요</small></span></li>
-        <li><MIcon name="checkCircle" size={18} /><span><b>비밀번호는 Volink로 오지 않아요</b><small>{keep ? `마지막 사용 ${KEEP_MINUTES}분 뒤 1365에서 로그아웃돼요` : '창을 닫으면 1365에서 로그아웃돼요'}</small></span></li>
+        <li><MIcon name="checkCircle" size={18} /><span><b>비밀번호는 Volink로 오지 않아요</b><small>{keep ? `마지막 사용 ${KEEP_LABEL} 뒤 1365에서 로그아웃돼요` : '창을 닫으면 1365에서 로그아웃돼요'}</small></span></li>
       </ul>
-      {/* 2026-11-12 (user decision): 로그인 유지 is the person's choice here, off until turned on; 설정 › 실험실 changes it too. */}
+      {/* 로그인 유지 is the person's choice here (on by default since 2026-11-30); 설정 › 실험실 changes it too. */}
       <button type="button" role="switch" aria-checked={keep} className="lab-keep" onClick={() => { setKeep1365(!keep); setKeep(!keep) }}>
-        <MIcon name="lock" size={20} /><span><b>1365 로그인 {KEEP_MINUTES}분 유지</b><small>{KEEP_MINUTES}분 안에 다시 신청하면 로그인하지 않아요 · 이 휴대폰에만</small></span>
+        <MIcon name="lock" size={20} /><span><b>1365 로그인 {KEEP_LABEL} 유지</b><small>{KEEP_LABEL} 안에는 신청·가져오기 때 다시 로그인하지 않아요 · 이 휴대폰에만</small></span>
         <i className={'m-set-switch' + (keep ? ' on' : '')} aria-hidden="true" /></button>
     </Sheet>}
     {done && <Sheet title="신청 완료! 내 활동에 넣었어요" onClose={() => finish(false)}
