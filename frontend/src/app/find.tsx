@@ -400,9 +400,10 @@ export function ProgramSheet({ program, onClose }: { program: Program; onClose: 
   const [asking, setAsking] = useState<Program | null>(null)
   const extMode = useExtMode()
   const afterApply = (p: Program) => { setOpen(false); if (extMode === 'IMPORT') setAsking(p); else setMarking(p) }
-  // 신청 반자동 (2026-11-08): with 1365 가져오기 on, the app opens the program in its 1365 window; the person applies there and
-  // the app puts it in 내 활동 by itself. Otherwise (web, 직접 남기기) the 1365 page opens in the browser as before.
-  const semi = Capacitor.isNativePlatform() && extMode === 'IMPORT' && program.link.startsWith('https://www.1365.go.kr/')
+  // 신청 반자동 (2026-11-08): the app opens its own 1365 window — log in, it goes to this program by itself, the person
+  // applies there and the app reads 신청 현황 and puts it in 내 활동. 2026-11-30 (기기 확인): in the app for every account,
+  // not only 1365 기록 방식 가져오기 (직접 남기기 sent it to Chrome, where nothing can be read). The web opens the 1365 page.
+  const semi = Capacitor.isNativePlatform() && program.link.startsWith('https://www.1365.go.kr/')
   const [consent, setConsent] = useState(false)
   const [keep, setKeep] = useState(keep1365)
   const [done, setDone] = useState<ExternalRecord | null>(null)
