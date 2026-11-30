@@ -601,13 +601,32 @@ public class LabActivity extends AppCompatActivity {
         if (verifying || web == null) return;
         // 시연용 APK (BuildConfig.DEMO_SKIP_VERIFY, 2026-11-30 user decision for the 12/1 presentation): 회원정보 is not opened
         // and nothing is compared — the same two screens, then on. Off in every other build.
-        if (BuildConfig.DEMO_SKIP_VERIFY) { if (held) return; held = true; coverChecking(); timer.postDelayed(this::coverChecked, 900); return; }
+        if (BuildConfig.DEMO_SKIP_VERIFY) { if (held) return; held = true; demoTries = 0; coverChecking(); timer.postDelayed(demoLogin, 900); return; }
         verifying = true; held = false; verifyTries = 0; askedLogin = false;
         coverChecking();
         web.stopLoading();
         web.loadUrl(MEMBER_PAGE);
         timer.postDelayed(readMember, 1200);
     }
+
+    // 시연용 APK: nothing is compared, but ✓ 정보를 확인했어요 shows only on a page that is logged in to 1365 (로그아웃 in its
+    // menu, not a login address). Not logged in after about 8 seconds → the cookies go and the 1365 login shows first
+    // (2026-11-30 기기 확인: with an ended 1365 session the ✓ and the gauge came up with no login).
+    private int demoTries = 0;
+    private static final String DEMO_LOGIN_JS = "(function(){if(document.readyState!=='complete'||!document.body)return '';"
+            + "if(/login/i.test(location.href))return 'N';"
+            + "var out=(document.body.innerText||'').indexOf('로그아웃')>=0||Array.prototype.some.call(document.querySelectorAll('a,button'),function(e){return (e.textContent||'').indexOf('로그아웃')>=0;});"
+            + "return out?'Y':'N';})()";
+    private final Runnable demoLogin = new Runnable() {
+        @Override public void run() {
+            if (web == null || !held) return;
+            web.evaluateJavascript(DEMO_LOGIN_JS, value -> {
+                if (value != null && value.contains("Y")) { coverChecked(); return; }
+                if (++demoTries < 10) { timer.postDelayed(this, 800); return; }
+                loginAgain();
+            });
+        }
+    };
 
     private static final String MEMBER_JS = "(function(){function cell(l){var c=document.querySelectorAll('th,dt,label');for(var i=0;i<c.length;i++){"
             + "if((c[i].innerText||'').replace(/\\s/g,'')===l){return c[i].nextElementSibling||c[i].parentElement;}}return null;}"
