@@ -31,9 +31,13 @@ async function labCard(page: Page, name: RegExp) {
   // After the first connection the card asks 1365에서 가져오기 / 직접 추가하기 instead (2026-11-07).
   const consent = page.getByRole('dialog', { name: '연결 전에 확인해 주세요' }).getByRole('button', { name: '동의하고 계속하기' })
   const from1365 = page.getByRole('button', { name: /^1365에서 가져오기/ })
-  await expect(consent.or(from1365)).toBeVisible()
+  // 2026-11-30: after one agreement the consent sheet is skipped and the page (here: the paste box) opens at once.
+  const paste = page.getByPlaceholder(/1365 신청 현황/)
+  await expect(consent.or(from1365).or(paste).first()).toBeVisible()
   if (await from1365.isVisible()) await from1365.click()
-  await consent.click()
+  await expect(consent.or(paste).first()).toBeVisible()
+  if (await consent.isVisible()) await consent.click()
+  await expect(paste).toBeVisible()
 }
 
 async function pickDay(page: Page, field: string | RegExp, date: string) {

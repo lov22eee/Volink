@@ -343,7 +343,9 @@ public class LabActivity extends AppCompatActivity {
         keep = getIntent().getBooleanExtra("keep", false);
         // 로그인 유지: still logged in from last time → straight to Volink's screen (it goes if 1365 asks for the login again).
         hadLogin = keep && CookieManager.getInstance().hasCookies();
-        if (both && hadLogin) { coverLoading("1365에서 가져오는 중이에요"); setGoal(8, 30); }
+        // 2026-11-30 (기기 확인): kept login + 정보 확인 still to do → "정보를 확인하고 있어요" first; the gauge starts only after
+        // "정보를 확인했어요" (coverChecked), not at 8% before the check as before.
+        if (both && hadLogin) { if (needVerify()) coverChecking(); else { coverLoading("1365에서 가져오는 중이에요"); setGoal(8, 30); } }
         else if (both) showSlim("① 1365에 로그인해 주세요 · 로그인하면 실적부터 가져와요", 1, false);
         if ("P".equals(target)) {
             String next = getIntent().getStringExtra("next");
