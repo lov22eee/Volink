@@ -24,7 +24,7 @@ class DevelopmentIntegrationTest extends IntegrationTestBase {
     @Test
     void migrationsAndDemoDataAreAppliedOnce() {
         assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank", String.class))
-                .containsExactly("1", "2", "3", "4", "5", "5.1", "5.2", "5.3", "5.4", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44");
+                .containsExactly("1", "2", "3", "4", "5", "5.1", "5.2", "5.3", "5.4", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45");
         // 7 active (V17) + the merged 생활 지원 row kept as inactive history.
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM categories", Integer.class)).isEqualTo(8);
         // The test profile never creates demo login accounts (dev profile + DEMO_ACCOUNT_PASSWORD only).
@@ -77,9 +77,12 @@ class DevelopmentIntegrationTest extends IntegrationTestBase {
     @Transactional
     void durationMustBePositiveAndNoLongerThanThreeHours() {
         long user = user();
-        assertCheckViolation(() -> insertActivity(user, 6, "2026-10-10 10:00:00", "2026-10-10 13:00:01"));
+        // V45 (2026-11-30): the database only guards against broken values (up to 12 hours); the 30~180 minute rule is the
+        // server's (ActivityRules; see AuthActivityIntegrationTest).
+        assertCheckViolation(() -> insertActivity(user, 6, "2026-10-10 10:00:00", "2026-10-10 22:00:01"));
         assertCheckViolation(() -> insertActivity(user, 6, "2026-10-10 10:00:00", "2026-10-10 10:00:00"));
         insertActivity(user, 6, "2026-10-10 10:00:00", "2026-10-10 13:00:00");
+        insertActivity(user, 6, "2026-10-11 10:00:00", "2026-10-11 19:00:00");
     }
 
     @Test

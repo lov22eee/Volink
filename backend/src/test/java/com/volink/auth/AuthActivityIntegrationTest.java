@@ -253,6 +253,15 @@ class AuthActivityIntegrationTest extends ApiTestSupport {
     }
 
     @Test
+    void anActivityLongerThanThreeHoursIsRefusedByTheServer() throws Exception {
+        // V45: the database guard is wider (12 hours); the 30~180 minute rule is checked here.
+        Map<String, Object> long9 = activity("하루 종일 공원 정리 모임", "공원 산책로 주변의 가벼운 쓰레기를 함께 정리합니다.");
+        long9.put("time", "10:00");
+        long9.put("durationMinutes", 540);
+        perform(post("/api/activities"), long9, token(member("GENERAL"))).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void activitiesStartingAfterSunsetGoToReview() throws Exception {
         Map<String, Object> evening = activity("저녁 공원 정리 모임", "공원 산책로 주변의 가벼운 쓰레기를 함께 정리합니다.");
         evening.put("time", "19:30");
