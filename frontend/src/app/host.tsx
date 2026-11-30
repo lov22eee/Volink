@@ -230,7 +230,7 @@ function CreateForm({ user, from, editId }: { user: User; from?: number; editId?
       if (!place && !locked) found.place = '장소를 골라 주세요.'
       if (!locked && (new Date(`${date}T${start}:00+09:00`).getTime() - Date.now()) / 3_600_000 < r.minLeadHours) found.date = `지금부터 ${r.minLeadHours}시간 이후로 정해 주세요.`
       const text = description.trim().length
-      if (text < r.descriptionMin || text > r.descriptionMax) found.description = `활동 소개는 ${r.descriptionMin}~${r.descriptionMax}자로 적어 주세요. (지금 ${text}자)`
+      if (text > 0 && text < r.descriptionMin || text > r.descriptionMax) found.description = `활동 소개는 ${r.descriptionMin}~${r.descriptionMax}자로 적어 주세요. (지금 ${text}자)`
     }
     if (upTo >= 3 && !safety && !locked) found.safety = '안전 안내를 확인해 주세요.'
     return found
@@ -300,7 +300,7 @@ function CreateForm({ user, from, editId }: { user: User; from?: number; editId?
   const stepTitle = ['기본 정보', '참여 안내', '운영 설정'][step - 1]
   const err = (key: string) => errors[key] && <span className="m-err" role="alert">{errors[key]}</span>
   const sheets = <>
-    {sheet === 'date' && <DateSheet value={date} first={addDays(today, 1)} last={addDays(today, r.maxDaysAhead)} note={leadNote()} onClose={() => setSheet(null)} onPick={value => { setDate(value); setSheet(null); setErrors(e => ({ ...e, date: '' })) }} />}
+    {sheet === 'date' && <DateSheet value={date} first={firstDay()} last={addDays(today, r.maxDaysAhead)} note={leadNote()} onClose={() => setSheet(null)} onPick={value => { setDate(value); setStart(fitStart(value, start)); setSheet(null); setErrors(e => ({ ...e, date: '' })) }} />}
     {sheet === 'time' && <ScheduleSheet date={date} start={start} duration={duration} onClose={() => setSheet(null)} onPick={(value, length) => { setStart(value); setDuration(length); setSheet(null); setErrors(e => ({ ...e, date: '', time: '' })) }} />}
   </>
   const supplyChips = <div className="m-chips wrap">{presetSupplies.concat(supplies.filter(s => !presetSupplies.includes(s.name)).map(s => s.name)).map(name => {
@@ -369,7 +369,7 @@ function CreateForm({ user, from, editId }: { user: User; from?: number; editId?
         <input type="checkbox" role="switch" checked={newcomer} onChange={event => setNewcomer(event.target.checked)} /><i /></label>
       <label className="m-switch"><span><strong>신청 바로 확정</strong><small>{autoApprove ? '빈자리가 있으면 승인 없이 확정돼요' : '신청을 하나씩 보고 승인해요'}</small></span>
         <input type="checkbox" role="switch" checked={autoApprove} onChange={event => setAutoApprove(event.target.checked)} /><i /></label>
-      <label className="m-field"><span className="m-label">활동 소개</span>
+      <label className="m-field"><span className="m-label">활동 소개 <small>선택</small></span>
         <span className="m-risk-box"><TextArea name="description" className={'m-input' + (errors.description ? ' bad' : '') + riskClass(risk.description)} rows={4} maxLength={r.descriptionMax} value={description} onChange={event => setDescription(event.target.value)} />
           <span className="m-risk-at"><RiskMark risk={risk.description} name="활동 소개" /></span></span>
         {riskLine(risk.description)}{err('description')}</label>
@@ -431,7 +431,7 @@ function CreateForm({ user, from, editId }: { user: User; from?: number; editId?
               <button type="button" className="m-btn line sm" disabled={!custom.trim() || supplies.length >= 6} onClick={() => { const name = custom.trim(); if (name && !supplies.some(s => s.name === name)) { setSupplies([...supplies, { name, provided: false }]); setCustom('') } }}>추가</button></span>
             {riskLine(risk.supplies)}{err('supplies')}</div>
         </>}
-        <label className="m-field"><span className="m-label">활동 소개</span>
+        <label className="m-field"><span className="m-label">활동 소개 <small>선택</small></span>
           <span className="m-risk-box"><TextArea name="description" className={'m-input' + (errors.description ? ' bad' : '') + riskClass(risk.description)} rows={5} maxLength={r.descriptionMax} placeholder="무엇을 하는지, 처음 오는 분이 알아야 할 것을 적어 주세요. 연락처는 적지 마세요."
             value={description} onChange={event => setDescription(event.target.value)} />
             <span className="m-risk-at"><RiskMark risk={risk.description} name="활동 소개" /></span></span>
@@ -545,6 +545,20 @@ function TimeWheels({ allowed, value, onChange, label }: { allowed: number[]; va
   </Wheels>
 }
 
+/**
+ * 2026-11-30: the starts a post may take on that date (minutes of the day, 10-minute steps) — 06:00~21:30 and at least
+ * 24 hours from now, plus 10 minutes for filling in the form. Tomorrow only offers what is left; none left → not tomorrow.
+ */
+export function startsOn(date: string) {
+  const from = Date.now() + r.minLeadHours * 3_600_000 + 600_000, out: number[] = []
+  for (let t = minutes(r.earliestStart); t <= minutes(r.latestEnd) - r.durationMin; t += 10) if (new Date(`${date}T${clock(t)}:00+09:00`).getTime() >= from) out.push(t)
+  return out
+}
+/** The first day the calendar offers: tomorrow while a start is still left on it, else the day after. */
+export function firstDay() { const today = seoulToday(); return startsOn(addDays(today, 1)).length ? addDays(today, 1) : addDays(today, 2) }
+/** The chosen start if that date still allows it, else the first start the date allows. */
+export function fitStart(date: string, start: string) { const list = startsOn(date); return !list.length || list.includes(minutes(start)) ? start : clock(list[0]) }
+
 /** The month's sunset (same table as the server's RiskClassifier): an activity that starts after it goes to review. */
 export function sunsetOf(date: string) { return sunset[Number(date.slice(5, 7)) - 1] }
 
@@ -561,12 +575,12 @@ export function SunsetNote({ date, start }: { date: string; start: string }) {
 export function ScheduleSheet({ date, start, duration, onPick, onClose }: { date: string; start: string; duration: number; onPick: (start: string, duration: number) => void; onClose: () => void }) {
   const latestStart = minutes(r.latestEnd) - r.durationMin
   const [tab, setTab] = useState<'start' | 'end'>('start')
-  const [from, setFrom] = useState(Math.min(minutes(start), latestStart))
+  const starts = useMemo(() => { const out = startsOn(date); if (out.length) return out; for (let t = minutes(r.earliestStart); t <= latestStart; t += 10) out.push(t); return out }, [date, latestStart])
+  const [from, setFrom] = useState(() => nearest(starts, Math.min(minutes(start), latestStart)))
   const room = (at: number) => Math.min(r.durationMax, minutes(r.latestEnd) - at)
   // The length the person chose; a late start only trims what is shown (moving back gives it back).
   const [want, setLength] = useState(duration)
   const length = Math.min(want, room(from))
-  const starts = useMemo(() => { const out: number[] = []; for (let t = minutes(r.earliestStart); t <= latestStart; t += 10) out.push(t); return out }, [latestStart])
   const ends = useMemo(() => { const out: number[] = []; for (let v = r.durationMin; v <= room(from); v += 10) out.push(from + v); return out }, [from])
   const moveStart = (t: number) => setFrom(t)
   return <Sheet title="시간" onClose={onClose} footer={<button type="button" className="m-btn" onClick={() => onPick(clock(from), length)}>이 시간으로 할게요</button>}>

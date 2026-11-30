@@ -16,7 +16,7 @@ import type { Phase } from '../checkin'
 import { durationLabel } from '../create'
 import { activityRules as r } from '../rules'
 import { addToCalendar, difficultyLabel, fieldIcon, isNewcomer, joinable, placeKindLabel, seatsLeft } from './cards'
-import { DateSheet, ScheduleSheet, SunsetNote } from './host'
+import { DateSheet, ScheduleSheet, SunsetNote, firstDay, fitStart } from './host'
 import { NewsEntry, NewsScreen } from './news'
 import type { Thread } from './news'
 import { RollCall } from './rollcall'
@@ -168,6 +168,7 @@ function Supplies({ activity }: { activity: LiveActivity }) {
 
 function About({ text }: { text: string }) {
   const [open, setOpen] = useState(text.length < 140)
+  if (!text.trim()) return null // 활동 소개는 선택 (2026-11-30)
   return <section className="m-section"><h2 className="m-h3">어떤 활동인가요?</h2>
     <p className={'m-about' + (open ? '' : ' clamp')}>{text}</p>
     {!open && <button type="button" className="m-text-btn" onClick={() => setOpen(true)}>더 보기</button>}
@@ -798,7 +799,7 @@ function RescheduleSheet({ activity, busy, onClose, onSend }: { activity: LiveAc
     <SunsetNote date={date} start={time} />
     <label className="m-field"><span className="m-label">바꾸는 이유 <small>참가자에게 보여요</small></span>
       <TextInput className="m-input" maxLength={200} value={reason} placeholder="예: 장소 사정으로 오후로 옮겨요" onChange={event => setReason(event.target.value)} enterKeyHint="done" /></label>
-    {pick === 'date' && <DateSheet value={date} first={shift(1)} last={shift(r.maxDaysAhead)} onClose={() => setPick(null)} onPick={value => { setDate(value); setPick(null) }} />}
+    {pick === 'date' && <DateSheet value={date} first={firstDay()} last={shift(r.maxDaysAhead)} onClose={() => setPick(null)} onPick={value => { setDate(value); setTime(fitStart(value, time)); setPick(null) }} />}
     {pick === 'time' && <ScheduleSheet date={date} start={time} duration={duration} onClose={() => setPick(null)} onPick={(value, length) => { setTime(value); setDuration(length); setPick(null) }} />}
   </Sheet>
 }

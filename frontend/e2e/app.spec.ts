@@ -284,6 +284,35 @@ test('빠른 모집: a template fills the post, the organizer picks the place an
   await expect(page.getByRole('button', { name: /옥정중앙공원.*바꾸기/ })).toBeVisible()
 })
 
+test('모집글 날짜·시간: tomorrow only offers the starts 24 hours from now, late at night tomorrow cannot be picked, 활동 소개 is optional', async ({ page }) => {
+  const organizer = await signupByApi(page, '앱 시간모집자')
+  await login(page, organizer)
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date())
+  // 15:00 in Korea: tomorrow from 15:10 on (24 hours and 10 minutes to fill in the form).
+  await page.clock.setFixedTime(new Date(today + 'T15:00:00+09:00'))
+  await page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('link', { name: '찾기' }).click()
+  await page.getByRole('link', { name: '모집하기' }).click()
+  await agreeNickname(page)
+  await page.getByRole('link', { name: '새 활동 만들기' }).click()
+  await page.getByRole('button', { name: /직접 만들기/ }).click()
+  await page.locator('input[name=title]').fill('시간 확인용 공원 정리 모임')
+  await page.getByRole('button', { name: '다음' }).click()
+  await expect(page.getByText('활동 소개 선택')).toBeVisible()
+  await page.locator('[name=date]').click()
+  await page.getByRole('dialog', { name: '날짜' }).getByRole('button', { name: /^내일/ }).click()
+  await expect(page.locator('[name=time]')).toContainText('15:10')
+  await page.locator('[name=time]').click()
+  const half = page.getByRole('listbox', { name: '활동 시작 오전/오후' })
+  await expect(half.getByText('오후')).toBeVisible()
+  await expect(half.getByText('오전')).toHaveCount(0)
+  await page.getByRole('button', { name: '이 시간으로 할게요' }).click()
+  // 22:30: nothing is left tomorrow (the last start is 21:30), so the calendar starts the day after.
+  await page.clock.setFixedTime(new Date(today + 'T22:30:00+09:00'))
+  await page.locator('[name=date]').click()
+  await expect(page.getByRole('dialog', { name: '날짜' }).getByRole('button', { name: /^내일/ })).toBeDisabled()
+  await expect(page.getByRole('dialog', { name: '날짜' }).getByRole('button', { name: /^모레/ })).toBeEnabled()
+})
+
 test('an organizer creates in three steps, a member applies, the organizer approves, and moves the date, and the member is told', async ({ page, browser }) => {
   const organizer = await signupByApi(page, '앱 모집자')
   await login(page, organizer)

@@ -64,7 +64,8 @@ public class ActivityRules {
         if (capacity == null || capacity < 1 || capacity > 9) errors.put("capacity", "모집 정원은 나를 빼고 1~9명입니다(나 포함 최대 10명).");
         if (duration == null || duration < 30 || duration > 180) errors.put("duration", "활동 시간은 30~180분입니다.");
         String description = trim(request.description());
-        if (description.length() < 20 || description.length() > 2000) errors.put("description", "활동 소개는 20~2000자로 적어 주세요.");
+        // 2026-11-30 (user decision): the description is optional; when written it is still 20~2000 characters.
+        if (!description.isEmpty() && description.length() < 20 || description.length() > 2000) errors.put("description", "활동 소개는 비워 두거나 20~2000자로 적어 주세요.");
         if (!Boolean.TRUE.equals(request.safetyConfirmed())) errors.put("safety", "안전 안내를 확인해 주세요.");
         if (!java.util.List.of("EASY", "NORMAL", "HARD").contains(request.difficultyOrDefault())) errors.put("difficulty", "활동 강도를 골라 주세요.");
         if (!java.util.List.of("OUTDOOR", "INDOOR", "MIXED").contains(request.placeKindOrDefault())) errors.put("placeKind", "실내·야외를 골라 주세요.");
