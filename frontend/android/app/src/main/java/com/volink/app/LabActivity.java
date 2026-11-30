@@ -94,6 +94,7 @@ public class LabActivity extends AppCompatActivity {
                         // Only the password-box line mentions 간편인증. After it, the first page without the box = logged in.
                         if (out.contains("간편인증")) {
                             sawLogin = true;
+                            if (trusted) { trusted = false; verified = false; } // a new login: checked for real after it
                             // The 1365 login (again): the person's turn, so the 1365 page shows.
                             if (covered()) {
                                 harvesting = false; harvestStarted = false; jumped = false; loggedIn = false;
@@ -332,6 +333,7 @@ public class LabActivity extends AppCompatActivity {
         String wantName = getIntent().getStringExtra("verifyName"), wantLast4 = getIntent().getStringExtra("verifyLast4");
         verifyName = wantName == null ? "" : wantName.replaceAll("\\s+", "");
         verifyLast4 = wantLast4 == null ? "" : wantLast4.replaceAll("\\D", "");
+        trusted = getIntent().getBooleanExtra("verifyTrusted", false);
         targetUrl = start != null && !start.equals(LabPlugin.HOME) ? start : "";
         web.loadUrl(start == null ? LabPlugin.HOME : start);
         timer.postDelayed(checkStep, 1200);
@@ -347,7 +349,8 @@ public class LabActivity extends AppCompatActivity {
         // "정보를 확인했어요" (coverChecked), not at 8% before the check as before.
         // 2026-11-30 (기기 확인): with 정보 확인 to do, the check itself starts at once (it opens 회원정보 behind the cover and
         // shows the 1365 login if 1365 ended its own session) — a cover alone stayed on "정보를 확인하고 있어요" forever.
-        if (both && hadLogin) { if (needVerify()) timer.post(this::startVerify); else { coverLoading("1365에서 가져오는 중이에요"); setGoal(8, 30); } }
+        if (both && hadLogin && needVerify() && trusted) { held = true; coverChecking(); timer.postDelayed(this::coverChecked, 900); }
+        else if (both && hadLogin) { if (needVerify()) timer.post(this::startVerify); else { coverLoading("1365에서 가져오는 중이에요"); setGoal(8, 30); } }
         else if (both) showSlim("① 1365에 로그인해 주세요 · 로그인하면 실적부터 가져와요", 1, false);
         if ("P".equals(target)) {
             String next = getIntent().getStringExtra("next");
@@ -588,6 +591,9 @@ public class LabActivity extends AppCompatActivity {
     // 2026-11-30 (기기 확인, 2차): whatever 1365 showed instead of 회원정보 (a login this code did not recognise), the first
     // failure starts over with a clean 1365 login on screen; only a second failure says 정보를 확인하지 못했어요.
     private boolean startedOver = false;
+    // 2026-11-30 (user decision): this same 1365 login already passed 정보 확인 within the kept time (the app says so) →
+    // the 회원정보 page is not read again; ✓ 정보를 확인했어요 and on. A new 1365 login in this window is checked for real.
+    private boolean trusted = false;
 
     private boolean needVerify() { return !verified && !verifyName.isEmpty() && verifyLast4.length() == 4; }
 
