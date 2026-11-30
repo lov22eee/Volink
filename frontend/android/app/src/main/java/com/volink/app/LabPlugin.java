@@ -40,6 +40,8 @@ public class LabPlugin extends Plugin {
         // 정보 확인 (2026-11-19): the Volink account's name and the last 4 digits of its verified phone, matched on the phone.
         intent.putExtra("verifyName", call.getString("verifyName", ""));
         intent.putExtra("verifyLast4", call.getString("verifyLast4", ""));
+        // This kept 1365 login already passed the check (2026-11-30): shown as checked without reading 회원정보 again.
+        intent.putExtra("verifyTrusted", Boolean.TRUE.equals(call.getBoolean("verifyTrusted", false)));
         startActivityForResult(call, intent, "labResult");
     }
 

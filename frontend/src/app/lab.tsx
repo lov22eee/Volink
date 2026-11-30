@@ -13,7 +13,7 @@ import { AddApplicationSheet } from './record'
 import { ActionBar, MIcon, Sheet, TextArea, TopBar, goReplace } from './ui'
 import type { PhoneStatus } from './phone'
 
-const lab = registerPlugin<{ open(options: { guide: string; step?: string; target?: 'S' | 'A' | 'P'; url?: string; next?: string; program?: string; other?: string; keep?: boolean; verifyName?: string; verifyLast4?: string }): Promise<{ text: string; texts?: string[]; host?: string; applied?: boolean; partial?: boolean }>; logout(): Promise<void> }>('VolinkLab')
+const lab = registerPlugin<{ open(options: { guide: string; step?: string; target?: 'S' | 'A' | 'P'; url?: string; next?: string; program?: string; other?: string; keep?: boolean; verifyName?: string; verifyLast4?: string; verifyTrusted?: boolean }): Promise<{ text: string; texts?: string[]; host?: string; applied?: boolean; partial?: boolean }>; logout(): Promise<void> }>('VolinkLab')
 
 // 1365 로그인 유지 (2026-11-09, week 7): the 1365 login stays on this phone only (cookies in the app's 1365 window).
 // 2026-11-12 (user decision, security): off until the person turns it on — asked in the 1365 신청 sheet, or 설정 › 실험실 —
@@ -21,7 +21,7 @@ const lab = registerPlugin<{ open(options: { guide: string; step?: string; targe
 // 2026-11-30 (user decision, 시연: 신청하기 → 실적 가져오기 on one login): on unless the person turned it off, and kept for
 // 12 hours after the 1365 window was last used (24 hours since 2026-11-30, user decision). 정보 확인 (name · phone) still runs
 // before anything is read. Logging out of 1365 never logs out of Volink (LabActivity.forget1365 clears cookies only).
-const KEEP = 'volink.1365.keep', KEEP_AT = 'volink.1365.keepAt'
+const KEEP = 'volink.1365.keep', KEEP_AT = 'volink.1365.keepAt', VERIFIED = 'volink.1365.verified'
 export const KEEP_MINUTES = 24 * 60
 export const KEEP_LABEL = '24시간'
 export function keep1365() { try { return localStorage.getItem(KEEP) !== '0' } catch { return false } }
@@ -41,7 +41,17 @@ async function open1365(options: Parameters<typeof lab.open>[0]) {
   // 정보 확인 (2026-11-19, user decision): the 1365 window checks that the 1365 account's 성명·휴대폰 번호 match this
   // account (name, verified phone's last 4) before reading anything. The comparison happens on the phone only.
   const who = options.target === 'P' ? null : await identity()
-  try { return await lab.open({ ...options, keep, ...(who ?? {}) }) }
+  // 2026-11-30 (user decision): once this kept 1365 login passed 정보 확인 (something was read after it), the check is not
+  // run again while the login is kept — the window shows 정보를 확인했어요 and goes on. Another Volink account, a 1365
+  // logout or the end of the kept time clears it, and a new 1365 login is always checked for real.
+  const mark = who ? who.verifyName + '|' + who.verifyLast4 : ''
+  let verifyTrusted = false
+  try { verifyTrusted = Boolean(who) && fresh && localStorage.getItem(VERIFIED) === mark } catch { /* checked for real */ }
+  try {
+    const out = await lab.open({ ...options, keep, ...(who ?? {}), verifyTrusted })
+    if (who && keep && ((out.texts?.length ?? 0) > 0 || out.text)) { try { localStorage.setItem(VERIFIED, mark) } catch { /* checked again next time */ } }
+    return out
+  }
   finally { if (keep) { try { localStorage.setItem(KEEP_AT, String(Date.now())) } catch { /* not kept */ } } }
 }
 async function identity() {
@@ -52,7 +62,7 @@ async function identity() {
   } catch { return null }
 }
 /** 1365 로그아웃 on this phone (설정, Volink 로그아웃·탈퇴). */
-export async function logout1365() { if (Capacitor.isNativePlatform()) { try { await lab.logout() } catch { /* an older app without it */ } } }
+export async function logout1365() { try { localStorage.removeItem(VERIFIED) } catch { /* nothing kept */ } if (Capacitor.isNativePlatform()) { try { await lab.logout() } catch { /* an older app without it */ } } }
 /** The two 1365 pages (addresses from the user's phone, 2026-11-06): opened directly, so nobody has to find them in the menu. */
 export const PAGE_1365 = { S: 'https://www.1365.go.kr/vols/1472178091420/mypage/partcptnAcmslt.do', A: 'https://www.1365.go.kr/vols/1472178171182/mypage/reqstDtls.do' } as const
 const KEY = 'volink.lab1365'
@@ -356,6 +366,9 @@ function LabFlow({ go }: { go?: string; both?: boolean }) {
   // 실적: 1365에서 가져오기 only (2026-11-07; 확인서 PDF·사진 in week 7). 신청: after a first connection also 1365 활동 찾기.
   const tap = (target: 'S' | 'A') => target === 'A' && (last || used()) ? setChoosing(target) : agreed1365() ? go1365(target) : setAsking(target)
   const go1365 = (target: 'S' | 'A', offerOther = true) => { setLastTarget(target); if (native) open(target, offerOther); else setWebFor(target) }
+  // 2026-11-30 (기기 확인): opened straight into the 1365 window (마이 › 연결, 내 활동 › 가져오기) → this page's own
+  // "1365에서 가져올까요?" is not shown for a moment first; closing the window without anything goes back.
+  const [auto, setAuto] = useState(native && (go === 'S' || go === 'A'))
   // From 내 활동 [가져오기] (consent already given there): straight to that 1365 page, once.
   useEffect(() => {
     if (go !== 'S' && go !== 'A') return
@@ -442,7 +455,8 @@ function LabFlow({ go }: { go?: string; both?: boolean }) {
       if (target === 'A' && partial) { readMore(got.texts?.length ? got.texts : [got.text ?? '']); return }
       setVisitBoth(offerOther && target === 'S'); setPartial(Boolean(got.partial))
       read(got.texts?.length ? got.texts : got.text ?? '')
-    } catch { /* closed without taking the page */ }
+      setAuto(false)
+    } catch { /* closed without taking the page */ if (auto) { window.history.back(); return } }
   }
   /** The 실적 list: picked rows → finished 1365 activities (waiting ones of the same name and day become 실적 반영됨), then the total. */
   async function saveDone() {
@@ -534,7 +548,7 @@ function LabFlow({ go }: { go?: string; both?: boolean }) {
     <TopBar title="1365 연결" back="history" />
     <div className={'m-body lab' + (!rows || failed ? ' pick' : both ? ' done-view' : '')}>
       {rows && !failed && !both && <span className="lab-tag"><MIcon name="flask" size={13} />실험 기능</span>}
-      {!rows ? <div className="lab-pick">
+      {auto && !rows ? <div className="lab-pick" aria-busy="true" /> : !rows ? <div className="lab-pick">
         {/* 2026-11-06 (A): two cards; each opens its own 1365 page. The app's own line icons only. 2026-11-07: in the middle of the screen. */}
         <span className="lab-tag"><MIcon name="flask" size={13} />실험 기능</span>
         <h1 className="m-h2">{native ? '1365에서 가져올까요?' : '무엇을 가져올까요?'}</h1>
