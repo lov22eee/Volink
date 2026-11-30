@@ -580,12 +580,15 @@ public class LabActivity extends AppCompatActivity {
     private String verifyName = "", verifyLast4 = "", startUrl = LabPlugin.HOME;
     private boolean verified = false, verifying = false, held = false; // held: 계정이 달라요/확인 못 함 on screen, nothing goes on
     private int verifyTries = 0;
+    // 2026-11-30 (기기 확인): 1365 showed its login (its own session ended) or asked for the password again before 회원정보 →
+    // the 1365 page is shown with one line, and the check goes on by itself once the password box is gone.
+    private boolean askedLogin = false;
 
     private boolean needVerify() { return !verified && !verifyName.isEmpty() && verifyLast4.length() == 4; }
 
     private void startVerify() {
         if (verifying || web == null) return;
-        verifying = true; held = false; verifyTries = 0;
+        verifying = true; held = false; verifyTries = 0; askedLogin = false;
         coverChecking();
         web.stopLoading();
         web.loadUrl(MEMBER_PAGE);
@@ -597,7 +600,8 @@ public class LabActivity extends AppCompatActivity {
             + "var n=cell('성명'),p=cell('휴대폰번호'),name='',phone='';"
             + "if(n){var k=n.cloneNode(true);k.querySelectorAll('button,a,input,select').forEach(function(e){e.remove();});name=(k.innerText||k.textContent||'').replace(/\\s/g,'');}"
             + "if(p){phone=Array.prototype.map.call(p.querySelectorAll('select,input[type=text],input[type=tel],input:not([type])'),function(e){return e.value||'';}).join('').replace(/\\D/g,'');}"
-            + "return name+'|'+phone;})()";
+            + "var pw=Array.prototype.some.call(document.querySelectorAll('input[type=password]'),function(e){return e.offsetParent!==null;});"
+            + "return name+'|'+phone+'|'+(pw?'1':'0');})()";
 
     private final Runnable readMember = new Runnable() {
         @Override public void run() {
@@ -605,8 +609,23 @@ public class LabActivity extends AppCompatActivity {
             web.evaluateJavascript(MEMBER_JS, value -> {
                 String out;
                 try { Object parsed = new JSONTokener(value).nextValue(); out = parsed == null ? "" : parsed.toString(); } catch (Exception e) { out = ""; }
-                int bar = out.indexOf('|');
-                String name = bar < 0 ? "" : out.substring(0, bar), phone = bar < 0 ? "" : out.substring(bar + 1);
+                String[] parts = out.split("\\|", -1);
+                String name = parts.length > 0 ? parts[0] : "", phone = parts.length > 1 ? parts[1] : "";
+                boolean password = parts.length > 2 && "1".equals(parts[2]);
+                if ((name.isEmpty() || phone.length() < 10) && password) {
+                    // A login or password check from 1365 itself: the person's turn; look again every second.
+                    if (!askedLogin) { askedLogin = true; uncover("1365 정보 확인을 위해 로그인(비밀번호)을 한 번만 해 주세요"); }
+                    timer.postDelayed(this, 1000);
+                    return;
+                }
+                if ((name.isEmpty() || phone.length() < 10) && askedLogin) {
+                    // Logged in again: back to the 회원정보 page behind the cover and check from the start.
+                    askedLogin = false; verifyTries = 0;
+                    coverChecking();
+                    web.loadUrl(MEMBER_PAGE);
+                    timer.postDelayed(this, 1200);
+                    return;
+                }
                 if (name.isEmpty() || phone.length() < 10) {
                     // The page is still loading (or 1365 asked something first): a few more tries, then say so.
                     if (++verifyTries < 12) { timer.postDelayed(this, 800); return; }
@@ -616,6 +635,7 @@ public class LabActivity extends AppCompatActivity {
                 }
                 boolean same = name.equals(verifyName) && phone.endsWith(verifyLast4);
                 verifying = false;
+                if (!covered()) coverChecking(); // shown again after a login on the 1365 page
                 if (same) { held = true; coverChecked(); } else { held = true; coverMismatch(); }
             });
         }
