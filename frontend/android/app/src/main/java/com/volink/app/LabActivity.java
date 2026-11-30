@@ -345,7 +345,9 @@ public class LabActivity extends AppCompatActivity {
         hadLogin = keep && CookieManager.getInstance().hasCookies();
         // 2026-11-30 (기기 확인): kept login + 정보 확인 still to do → "정보를 확인하고 있어요" first; the gauge starts only after
         // "정보를 확인했어요" (coverChecked), not at 8% before the check as before.
-        if (both && hadLogin) { if (needVerify()) coverChecking(); else { coverLoading("1365에서 가져오는 중이에요"); setGoal(8, 30); } }
+        // 2026-11-30 (기기 확인): with 정보 확인 to do, the check itself starts at once (it opens 회원정보 behind the cover and
+        // shows the 1365 login if 1365 ended its own session) — a cover alone stayed on "정보를 확인하고 있어요" forever.
+        if (both && hadLogin) { if (needVerify()) timer.post(this::startVerify); else { coverLoading("1365에서 가져오는 중이에요"); setGoal(8, 30); } }
         else if (both) showSlim("① 1365에 로그인해 주세요 · 로그인하면 실적부터 가져와요", 1, false);
         if ("P".equals(target)) {
             String next = getIntent().getStringExtra("next");
@@ -600,8 +602,9 @@ public class LabActivity extends AppCompatActivity {
             + "var n=cell('성명'),p=cell('휴대폰번호'),name='',phone='';"
             + "if(n){var k=n.cloneNode(true);k.querySelectorAll('button,a,input,select').forEach(function(e){e.remove();});name=(k.innerText||k.textContent||'').replace(/\\s/g,'');}"
             + "if(p){phone=Array.prototype.map.call(p.querySelectorAll('select,input[type=text],input[type=tel],input:not([type])'),function(e){return e.value||'';}).join('').replace(/\\D/g,'');}"
-            + "var pw=Array.prototype.some.call(document.querySelectorAll('input[type=password]'),function(e){return e.offsetParent!==null;});"
-            + "return name+'|'+phone+'|'+(pw?'1':'0');})()";
+            + "var member=location.pathname.indexOf('volsMber')>=0,pw=!!document.querySelector('input[type=password]');"
+            + "var login=(!member&&pw)||/login/i.test(location.href);"
+            + "return name+'|'+phone+'|'+(login?'1':'0')+'|'+(pw?'1':'0');})()";
 
     private final Runnable readMember = new Runnable() {
         @Override public void run() {
@@ -611,7 +614,8 @@ public class LabActivity extends AppCompatActivity {
                 try { Object parsed = new JSONTokener(value).nextValue(); out = parsed == null ? "" : parsed.toString(); } catch (Exception e) { out = ""; }
                 String[] parts = out.split("\\|", -1);
                 String name = parts.length > 0 ? parts[0] : "", phone = parts.length > 1 ? parts[1] : "";
-                boolean password = parts.length > 2 && "1".equals(parts[2]);
+                // A login page (another address, or "login" in it), or a password box on 회원정보 that stays (re-check).
+                boolean password = parts.length > 2 && "1".equals(parts[2]) || parts.length > 3 && "1".equals(parts[3]) && verifyTries >= 3;
                 if ((name.isEmpty() || phone.length() < 10) && password) {
                     // A login or password check from 1365 itself: the person's turn; look again every second.
                     if (!askedLogin) { askedLogin = true; uncover("1365 정보 확인을 위해 로그인(비밀번호)을 한 번만 해 주세요"); }
