@@ -1,6 +1,7 @@
 apply plugin: 'com.android.application'
 
 def record = project.hasProperty("volinkRecord") && project.property("volinkRecord") == "true"
+def demo = project.hasProperty("volinkDemo") && project.property("volinkDemo") == "true"
 
 android {
     namespace = "com.volink.app"
@@ -20,6 +21,9 @@ android {
                                 appLabel: "@string/title_activity_main"] // 2026-11-22: 녹화용 APK shows the same name (Volink) on the home screen
         // 녹화용 APK only (-PvolinkRecord=true, 2026-11-08): the 1365 window allows screen capture for a backup demo video.
         buildConfigField "boolean", "ALLOW_CAPTURE", record ? "true" : "false"
+        // 시연용 APK only (-PvolinkDemo=true, 2026-11-30): the 1365 window does not read 회원정보 (1365 allows that page 10 times
+        // a day) — it shows 정보를 확인했어요 and goes on WITHOUT comparing 성명·휴대폰. Never the normal or 녹화용 APK.
+        buildConfigField "boolean", "DEMO_SKIP_VERIFY", demo ? "true" : "false"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61

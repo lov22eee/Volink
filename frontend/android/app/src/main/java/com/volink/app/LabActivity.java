@@ -599,6 +599,9 @@ public class LabActivity extends AppCompatActivity {
 
     private void startVerify() {
         if (verifying || web == null) return;
+        // 시연용 APK (BuildConfig.DEMO_SKIP_VERIFY, 2026-11-30 user decision for the 12/1 presentation): 회원정보 is not opened
+        // and nothing is compared — the same two screens, then on. Off in every other build.
+        if (BuildConfig.DEMO_SKIP_VERIFY) { if (held) return; held = true; coverChecking(); timer.postDelayed(this::coverChecked, 900); return; }
         verifying = true; held = false; verifyTries = 0; askedLogin = false;
         coverChecking();
         web.stopLoading();
