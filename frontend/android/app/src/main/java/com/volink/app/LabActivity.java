@@ -601,7 +601,7 @@ public class LabActivity extends AppCompatActivity {
         if (verifying || web == null) return;
         // 시연용 APK (BuildConfig.DEMO_SKIP_VERIFY, 2026-11-30 user decision for the 12/1 presentation): 회원정보 is not opened
         // and nothing is compared — the same two screens, then on. Off in every other build.
-        if (BuildConfig.DEMO_SKIP_VERIFY) { if (held) return; held = true; demoTries = 0; coverChecking(); timer.postDelayed(demoLogin, 900); return; }
+        if (BuildConfig.DEMO_SKIP_VERIFY) { if (held) return; held = true; demoTries = 0; demoAtTarget = false; coverChecking(); timer.postDelayed(demoLogin, 900); return; }
         verifying = true; held = false; verifyTries = 0; askedLogin = false;
         coverChecking();
         web.stopLoading();
@@ -609,21 +609,30 @@ public class LabActivity extends AppCompatActivity {
         timer.postDelayed(readMember, 1200);
     }
 
-    // 시연용 APK: nothing is compared, but ✓ 정보를 확인했어요 shows only on a page that is logged in to 1365 (로그아웃 in its
-    // menu, not a login address). Not logged in after about 8 seconds → the cookies go and the 1365 login shows first
-    // (2026-11-30 기기 확인: with an ended 1365 session the ✓ and the gauge came up with no login).
+    // 시연용 APK: nothing is compared, but ✓ 정보를 확인했어요 shows only when 1365 is really logged in.
+    // 2026-11-30 (기기 확인, twice): 로그아웃 in the page was not proof — with an ended 1365 session the ✓ and the gauge still
+    // came up. For 가져오기 (target S) the proof is now the 실적 page itself showing the person's list (현재페이지 and 총 n시간,
+    // no password box): it is opened behind the cover and looked at for about 10 seconds. Not there → the cookies go and
+    // the 1365 login shows first; not there again after that login → 정보를 확인하지 못했어요.
     private int demoTries = 0;
+    private boolean demoAtTarget = false;
     private static final String DEMO_LOGIN_JS = "(function(){if(document.readyState!=='complete'||!document.body)return '';"
             + "if(/login/i.test(location.href))return 'N';"
-            + "var out=(document.body.innerText||'').indexOf('로그아웃')>=0||Array.prototype.some.call(document.querySelectorAll('a,button'),function(e){return (e.textContent||'').indexOf('로그아웃')>=0;});"
-            + "return out?'Y':'N';})()";
+            + "var pw=Array.prototype.some.call(document.querySelectorAll('input[type=password]'),function(e){if(e.offsetParent===null)return false;var r=e.getBoundingClientRect();return r.width>3&&r.height>3;});"
+            + "if(pw)return 'N';"
+            + "var t=(document.body.innerText||'').replace(/\\s+/g,'');"
+            + "if(%S%)return (t.indexOf('현재페이지')>=0&&/총\\d+시간/.test(t))?'Y':'N';"
+            + "return t.indexOf('로그아웃')>=0?'Y':'N';})()";
     private final Runnable demoLogin = new Runnable() {
         @Override public void run() {
             if (web == null || !held) return;
-            web.evaluateJavascript(DEMO_LOGIN_JS, value -> {
+            boolean records = "S".equals(target) && !targetUrl.isEmpty();
+            if (records && !demoAtTarget) { demoAtTarget = true; web.stopLoading(); web.loadUrl(targetUrl); timer.postDelayed(this, 1200); return; }
+            web.evaluateJavascript(DEMO_LOGIN_JS.replace("%S%", records ? "true" : "false"), value -> {
                 if (value != null && value.contains("Y")) { coverChecked(); return; }
-                if (++demoTries < 10) { timer.postDelayed(this, 800); return; }
-                loginAgain();
+                if (++demoTries < (startedOver ? 20 : 12)) { timer.postDelayed(this, 800); return; }
+                if (!startedOver) { startedOver = true; loginAgain(); return; }
+                coverProblem("?", "정보를 확인하지 못했어요", "잠시 뒤 다시 시도해 주세요", "다시 시도", () -> { held = false; startVerify(); }, null, null, "닫기", () -> { pages.clear(); done(); });
             });
         }
     };
